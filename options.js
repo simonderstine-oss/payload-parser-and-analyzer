@@ -9,7 +9,8 @@ import {
   DICTIONARY_STORAGE_KEY,
   buildEffectiveDictionary,
   isSheetRecord,
-  setActiveDictionary
+  setActiveDictionary,
+  sheetLabelFor
 } from "./lib/vph-dictionary.js";
 
 const STORAGE_KEY = "payloadInspectorRules";
@@ -223,6 +224,11 @@ function visibleRecords(query) {
 
 // Friendly name derived from the API name, e.g. "ItemSubTotal{i}" -> "Item Sub Total", "ItemDate{i}_3" -> "Item Date 3".
 function labelFor(record) {
+  const sheetLabel = sheetLabelFor(record.name);
+  if (sheetLabel) {
+    return sheetLabel;
+  }
+
   const base = record.name || record.js || "";
   if (base.startsWith("_")) {
     return base;
