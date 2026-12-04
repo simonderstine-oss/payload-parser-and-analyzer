@@ -1,5 +1,7 @@
 import {
+  PROFILE_LABELS,
   comparePayloadToRules,
+  detectPayloadProfile,
   getDefaultProfile,
   getDefaultRules,
   getSupportedProfiles,
@@ -24,6 +26,7 @@ const apiSubtypeSwitcher = document.querySelector("#apiSubtypeSwitcher");
 const salesSubtypeButton = document.querySelector("#salesSubtypeButton");
 const leadSubtypeButton = document.querySelector("#leadSubtypeButton");
 const validationCard = document.querySelector("#validationCard");
+const suspectLine = document.querySelector("#suspectLine");
 const parsedCard = document.querySelector("#parsedCard");
 const parsedSummary = document.querySelector("#parsedSummary");
 const missingRequiredSummary = document.querySelector("#missingRequiredSummary");
@@ -38,6 +41,8 @@ const parsedTableBody = document.querySelector("#parsedTableBody");
 
 let lastReadablePayload = "";
 let currentMode = getDefaultProfile();
+// true until the user picks a type with the toggles; a new paste turns it back on
+let autoDetect = true;
 const TEXTAREA_MAX_LINES = 25;
 const COPY_BUTTON_LABEL = "Copy parsed parameters";
 
@@ -101,7 +106,7 @@ function setModeUI(mode) {
     [salesSubtypeButton, mode === "api-sales" || mode === "js-sales"],
     [leadSubtypeButton, mode === "api-lead" || mode === "js-lead"]
   ].forEach(([button, isActive]) => {
-    button.classList.toggle("mode-button-active", isActive);
+    button.classList.toggle("chip-active", isActive);
     button.setAttribute("aria-pressed", String(isActive));
   });
 
@@ -235,6 +240,20 @@ async function analyzePayload({ persist = true } = {}) {
     return;
   }
 
+  let detection = null;
+  if (autoDetect) {
+    detection = detectPayloadProfile(rawPayload);
+    if (detection) {
+      setModeUI(detection.profile);
+    }
+  }
+
+  suspectLine.textContent = !autoDetect
+    ? `Type set manually: ${PROFILE_LABELS[currentMode]}.`
+    : detection
+      ? `Looks like a ${detection.label} conversion${detection.reasons.length ? ` (found ${detection.reasons.slice(0, 4).join(", ")})` : " (no item or revenue fields found)"}. Use the toggles under the box to change it.`
+      : "";
+
   const rules = await getRules(currentMode);
   const parsed = parsePayload(rawPayload, currentMode, rules);
   const comparison = comparePayloadToRules(parsed, rules);
@@ -289,25 +308,35 @@ pasteButton.addEventListener("click", async () => {
   }
 
   showStatus("");
+  autoDetect = true;
   payloadInput.value = text;
   autoSizeTextarea();
   await analyzePayload();
 });
 
+// A toggle click overrides auto-detection for the current payload and re-checks it with the chosen type.
+function chooseMode(mode) {
+  autoDetect = false;
+  saveMode(mode);
+  if (payloadInput.value.trim()) {
+    analyzePayload();
+  }
+}
+
 apiModeButton.addEventListener("click", () => {
-  saveMode(currentMode === "js-lead" ? "api-lead" : "api-sales");
+  chooseMode(currentMode === "js-lead" ? "api-lead" : "api-sales");
 });
 
 jsModeButton.addEventListener("click", () => {
-  saveMode(currentMode === "api-lead" ? "js-lead" : "js-sales");
+  chooseMode(currentMode === "api-lead" ? "js-lead" : "js-sales");
 });
 
 salesSubtypeButton.addEventListener("click", () => {
-  saveMode(currentMode.startsWith("js") ? "js-sales" : "api-sales");
+  chooseMode(currentMode.startsWith("js") ? "js-sales" : "api-sales");
 });
 
 leadSubtypeButton.addEventListener("click", () => {
-  saveMode(currentMode.startsWith("js") ? "js-lead" : "api-lead");
+  chooseMode(currentMode.startsWith("js") ? "js-lead" : "api-lead");
 });
 
 payloadInput.addEventListener("keydown", (event) => {
