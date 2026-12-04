@@ -453,6 +453,13 @@ h2 {
   background: #2f8b7f;
 }
 
+.status-line {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #fbbf24;
+}
+
 .level-known {
   background: rgba(148, 163, 184, 0.18);
   color: #cbd5e1;

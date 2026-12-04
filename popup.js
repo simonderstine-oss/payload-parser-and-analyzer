@@ -14,7 +14,7 @@ const SESSION_TTL_MS = 5 * 60 * 1000;
 
 const payloadInput = document.querySelector("#payloadInput");
 const pasteButton = document.querySelector("#pasteButton");
-const analyzeButton = document.querySelector("#analyzeButton");
+const statusLine = document.querySelector("#statusLine");
 const clearButton = document.querySelector("#clearButton");
 const openOptionsButton = document.querySelector("#openOptionsButton");
 const copyReadableButton = document.querySelector("#copyReadableButton");
@@ -263,24 +263,32 @@ async function analyzePayload({ persist = true } = {}) {
   }
 }
 
-analyzeButton.addEventListener("click", () => {
-  analyzePayload();
-});
+let statusTimer = null;
+
+function showStatus(message) {
+  statusLine.textContent = message;
+  statusLine.hidden = !message;
+  window.clearTimeout(statusTimer);
+  if (message) {
+    statusTimer = window.setTimeout(() => showStatus(""), 6000);
+  }
+}
 
 pasteButton.addEventListener("click", async () => {
   let text = "";
   try {
     text = await navigator.clipboard.readText();
-  } catch {
-    payloadInput.placeholder = "Could not read the clipboard. Paste into this box instead.";
+  } catch (error) {
+    showStatus(`Could not read the clipboard (${error?.message || error}). If you just updated the extension, reload it on chrome://extensions and try again.`);
     return;
   }
 
   if (!text.trim()) {
-    payloadInput.placeholder = "The clipboard is empty.";
+    showStatus("The clipboard is empty. Copy a payload first.");
     return;
   }
 
+  showStatus("");
   payloadInput.value = text;
   autoSizeTextarea();
   await analyzePayload();
@@ -327,18 +335,20 @@ openOptionsButton.addEventListener("click", () => {
 
 copyReadableButton.addEventListener("click", async () => {
   if (!lastReadablePayload) {
+    showStatus("Nothing to copy yet. Paste and parse a payload first.");
     return;
   }
 
-  await navigator.clipboard.writeText(lastReadablePayload);
-  copyReadableButton.classList.add("is-copied");
-  copyReadableButton.title = "Copied";
-  copyReadableButton.setAttribute("aria-label", "Copied");
+  try {
+    await navigator.clipboard.writeText(lastReadablePayload);
+  } catch (error) {
+    showStatus(`Could not copy (${error?.message || error}).`);
+    return;
+  }
 
+  copyReadableButton.textContent = "Copied!";
   window.setTimeout(() => {
-    copyReadableButton.classList.remove("is-copied");
-    copyReadableButton.title = COPY_BUTTON_LABEL;
-    copyReadableButton.setAttribute("aria-label", COPY_BUTTON_LABEL);
+    copyReadableButton.textContent = "Copy parsed";
   }, 1500);
 });
 
