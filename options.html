@@ -21,12 +21,6 @@
             <select id="profileSelect" class="select-input"></select>
           </section>
 
-          <section id="aliasSection" class="card" hidden>
-            <label class="label">Alias reference</label>
-            <p class="subtitle compact-subtitle">Shortened payload keys are mapped to these readable parameter names before validation.</p>
-            <div id="aliasList" class="alias-list"></div>
-          </section>
-
           <section class="card">
             <label class="label" for="requiredInput">Required parameters</label>
             <textarea id="requiredInput" class="textarea tall"></textarea>
@@ -54,6 +48,11 @@
             <label class="label" for="referenceFilter">Parameter reference</label>
             <p class="subtitle compact-subtitle">All parameters the tool recognizes, from the VPH Matrix. <code>{i}</code> means the item number (1, 2, 3…). Hover a row for requirement details.</p>
             <input id="referenceFilter" class="select-input" type="search" placeholder="Filter by name, type or description">
+            <div class="reference-tools">
+              <button id="addParamButton" class="primary-button small-button" type="button">+ Add parameter</button>
+              <button id="restoreParamsButton" class="secondary-button small-button" type="button">Restore sheet defaults</button>
+            </div>
+            <p id="referenceStatus" class="status-message" aria-live="polite"></p>
           </section>
 
           <section class="card">
@@ -66,6 +65,7 @@
                     <th>JS alias</th>
                     <th>Type</th>
                     <th>Description</th>
+                    <th class="actions-col"><span class="visually-hidden">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody id="apiReferenceBody"></tbody>
@@ -79,10 +79,11 @@
               <table class="reference-table">
                 <thead>
                   <tr>
-                    <th>Parameter</th>
-                    <th>API name</th>
+                    <th>JS variable</th>
+                    <th>JS alias</th>
                     <th>Type</th>
                     <th>Description</th>
+                    <th class="actions-col"><span class="visually-hidden">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody id="jsReferenceBody"></tbody>
@@ -92,6 +93,39 @@
         </aside>
       </div>
     </main>
+
+    <dialog id="paramDialog" class="param-dialog">
+      <form id="paramForm" method="dialog" novalidate>
+        <h2 id="paramDialogTitle" class="reference-heading">Add parameter</h2>
+        <label class="field-label" for="fieldName">API name <span class="required-mark">*</span></label>
+        <input id="fieldName" class="select-input" type="text" placeholder="ItemSku{i}" autocomplete="off">
+
+        <label class="field-label" for="fieldJsVar">JS variable <span class="hint">(client-side name, e.g. subTotal)</span></label>
+        <input id="fieldJsVar" class="select-input" type="text" autocomplete="off">
+
+        <label class="field-label" for="fieldJsAlias">JS alias <span class="hint">(as it appears in the payload, e.g. amt)</span></label>
+        <input id="fieldJsAlias" class="select-input" type="text" autocomplete="off">
+
+        <label class="field-label" for="fieldAliases">Other names <span class="hint">(comma-separated)</span></label>
+        <input id="fieldAliases" class="select-input" type="text" autocomplete="off">
+
+        <label class="field-label" for="fieldType">Data type</label>
+        <input id="fieldType" class="select-input" type="text" placeholder="STRING (64)" autocomplete="off">
+
+        <label class="field-label" for="fieldReq">Requirement</label>
+        <input id="fieldReq" class="select-input" type="text" placeholder="Optional" autocomplete="off">
+
+        <label class="field-label" for="fieldDesc">Description</label>
+        <textarea id="fieldDesc" class="textarea" rows="3"></textarea>
+
+        <p id="paramError" class="param-error" role="alert"></p>
+
+        <div class="dialog-actions">
+          <button id="paramCancelButton" class="secondary-button" type="button">Cancel</button>
+          <button id="paramSaveButton" class="primary-button" type="button">Save parameter</button>
+        </div>
+      </form>
+    </dialog>
 
     <script type="module" src="options.js"></script>
   </body>

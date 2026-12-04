@@ -1,3 +1,4 @@
+import { DICTIONARY_STORAGE_KEY, buildEffectiveDictionary, setActiveDictionary } from "./lib/vph-dictionary.js";
 import {
   PROFILE_LABELS,
   comparePayloadToRules,
@@ -381,7 +382,13 @@ copyReadableButton.addEventListener("click", async () => {
   }, 1500);
 });
 
+async function loadParameterList() {
+  const stored = await chrome.storage.local.get(DICTIONARY_STORAGE_KEY);
+  setActiveDictionary(buildEffectiveDictionary(stored[DICTIONARY_STORAGE_KEY]));
+}
+
 async function initPopup() {
+  await loadParameterList();
   await loadMode();
   autoSizeTextarea();
   await restoreSession();

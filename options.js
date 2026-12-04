@@ -1,12 +1,16 @@
 import {
-  getAliasReference,
   getDefaultProfile,
   getDefaultRules,
   getSupportedProfiles,
   rulesToText,
   sanitizeRules
 } from "./lib/parser.js";
-import { VPH_PARAMETERS } from "./lib/vph-dictionary.js";
+import {
+  DICTIONARY_STORAGE_KEY,
+  buildEffectiveDictionary,
+  isSheetRecord,
+  setActiveDictionary
+} from "./lib/vph-dictionary.js";
 
 const STORAGE_KEY = "payloadInspectorRules";
 const MODE_KEY = "payloadInspectorMode";
@@ -15,8 +19,6 @@ const profileSelect = document.querySelector("#profileSelect");
 const requiredInput = document.querySelector("#requiredInput");
 const recommendedInput = document.querySelector("#recommendedInput");
 const optionalInput = document.querySelector("#optionalInput");
-const aliasSection = document.querySelector("#aliasSection");
-const aliasList = document.querySelector("#aliasList");
 const saveButton = document.querySelector("#saveButton");
 const resetButton = document.querySelector("#resetButton");
 const statusMessage = document.querySelector("#statusMessage");
@@ -50,31 +52,7 @@ async function loadSelectedProfile() {
   profileSelect.value = selectedProfile;
 }
 
-function renderAliasReference() {
-  const profile = getSelectedProfile();
-  const aliases = getAliasReference(profile);
-
-  aliasList.replaceChildren();
-  aliasSection.hidden = aliases.length === 0;
-
-  aliases.forEach((alias) => {
-    const row = document.createElement("div");
-    row.className = "alias-row";
-
-    const shortened = document.createElement("code");
-    shortened.textContent = alias.shortened;
-
-    const arrow = document.createElement("span");
-    arrow.className = "alias-arrow";
-    arrow.textContent = "->";
-
-    const canonical = document.createElement("code");
-    canonical.textContent = alias.canonical;
-
-    row.append(shortened, arrow, canonical);
-    aliasList.append(row);
-  });
-}
+// ---- Scenario rules (Required / Recommended / Optional) ------------------
 
 async function loadRules() {
   const stored = await chrome.storage.local.get(STORAGE_KEY);
@@ -91,7 +69,6 @@ async function loadRules() {
   requiredInput.value = requiredText;
   recommendedInput.value = recommendedText;
   optionalInput.value = optionalText;
-  renderAliasReference();
 }
 
 async function saveRules() {
@@ -161,104 +138,277 @@ async function resetDefaults() {
   setStatus("Defaults restored");
 }
 
-// ---- Parameter reference tables ------------------------------------------
+// ---- Parameter reference: view, add, edit, remove ------------------------
 
 const referenceFilter = document.querySelector("#referenceFilter");
 const apiReferenceBody = document.querySelector("#apiReferenceBody");
 const jsReferenceBody = document.querySelector("#jsReferenceBody");
 const apiCount = document.querySelector("#apiCount");
 const jsCount = document.querySelector("#jsCount");
+const addParamButton = document.querySelector("#addParamButton");
+const restoreParamsButton = document.querySelector("#restoreParamsButton");
+const referenceStatus = document.querySelector("#referenceStatus");
 
-function requirementNote(entry) {
+const paramDialog = document.querySelector("#paramDialog");
+const paramDialogTitle = document.querySelector("#paramDialogTitle");
+const paramError = document.querySelector("#paramError");
+const fieldName = document.querySelector("#fieldName");
+const fieldJsVar = document.querySelector("#fieldJsVar");
+const fieldJsAlias = document.querySelector("#fieldJsAlias");
+const fieldAliases = document.querySelector("#fieldAliases");
+const fieldType = document.querySelector("#fieldType");
+const fieldReq = document.querySelector("#fieldReq");
+const fieldDesc = document.querySelector("#fieldDesc");
+const paramSaveButton = document.querySelector("#paramSaveButton");
+const paramCancelButton = document.querySelector("#paramCancelButton");
+
+let store = { overrides: {}, removed: [], added: [] };
+let records = [];
+let editingId = null; // null = adding a new parameter
+
+function requirementNote(record) {
   const parts = [];
-  if (entry.req) {
-    parts.push(`Requirement: ${entry.req}`);
+  if (record.req) {
+    parts.push(`Requirement: ${record.req}`);
   }
-  if (entry.type) {
-    parts.push(`Type: ${entry.type}`);
+  if (record.type) {
+    parts.push(`Type: ${record.type}`);
   }
-  if (entry.source === "example") {
+  if (record.source === "example") {
     parts.push("Seen in example payloads; not listed on the VPH Matrix sheet.");
+  }
+  if (!isSheetRecord(record._id)) {
+    parts.push("Added by you.");
   }
   return parts.join("\n");
 }
 
-// API list: every dictionary entry. JS list: entries with a JS alias, plus lowercase JS-only names like _ir.
-const API_ROWS = VPH_PARAMETERS.map((entry) => ({
-  primary: entry.name,
-  secondary: entry.js || "",
-  type: entry.type || "",
-  description: entry.desc || "",
-  note: requirementNote(entry),
-  search: [entry.name, ...(entry.aliases || []), entry.js || "", entry.type || "", entry.desc || ""].join(" ")
-}));
+function makeCell(text, className = "") {
+  const cell = document.createElement("td");
+  if (className) {
+    cell.className = className;
+  }
+  cell.textContent = text;
+  return cell;
+}
 
-const JS_ROWS = VPH_PARAMETERS
-  .filter((entry) => entry.js || /^[a-z_]/.test(entry.name))
-  .map((entry) => ({
-    primary: entry.js || entry.name,
-    secondary: entry.js ? entry.name : "",
-    type: entry.type || "",
-    description: entry.desc || "",
-    note: requirementNote(entry),
-    search: [entry.js || "", entry.name, entry.type || "", entry.desc || ""].join(" ")
-  }));
+function makeActionsCell(record) {
+  const cell = document.createElement("td");
+  cell.className = "actions-cell";
 
-function renderReferenceRows(tbody, rows, query) {
-  tbody.replaceChildren();
+  const edit = document.createElement("button");
+  edit.type = "button";
+  edit.className = "row-action";
+  edit.textContent = "Edit";
+  edit.addEventListener("click", () => openDialog(record._id));
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "row-action row-action-danger";
+  remove.textContent = "Remove";
+  remove.addEventListener("click", () => removeRecord(record._id));
+
+  cell.append(edit, remove);
+  return cell;
+}
+
+function visibleRecords(query) {
   const needle = query.trim().toLowerCase();
-  const visible = rows.filter((row) => !needle || row.search.toLowerCase().includes(needle));
+  return records.filter((record) => {
+    const haystack = [record.name, ...(record.aliases || []), record.js, record.jsVar, record.type, record.desc]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return !needle || haystack.includes(needle);
+  });
+}
 
-  if (!visible.length) {
+function renderTable(tbody, rows, columns, count) {
+  tbody.replaceChildren();
+
+  if (!rows.length) {
     const empty = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 4;
+    cell.colSpan = 5;
     cell.className = "reference-empty";
     cell.textContent = "No parameters match this filter.";
     empty.append(cell);
     tbody.append(empty);
-    return visible.length;
   }
 
-  visible.forEach((row) => {
+  rows.forEach((record) => {
     const tr = document.createElement("tr");
-    tr.title = row.note;
-
-    const primary = document.createElement("td");
-    const code = document.createElement("code");
-    code.textContent = row.primary;
-    primary.append(code);
-
-    const secondary = document.createElement("td");
-    secondary.className = "reference-secondary";
-    secondary.textContent = row.secondary || "-";
-
-    const type = document.createElement("td");
-    type.className = "reference-type";
-    type.textContent = row.type || "-";
-
-    const description = document.createElement("td");
-    description.textContent = row.description;
-
-    tr.append(primary, secondary, type, description);
+    tr.title = `${record.desc || ""}\n${requirementNote(record)}`.trim();
+    columns(record).forEach((cell) => tr.append(cell));
+    tr.append(makeActionsCell(record));
     tbody.append(tr);
   });
 
-  return visible.length;
+  count.textContent = `${rows.length} of ${records.length}`;
 }
 
 function renderReference() {
-  const query = referenceFilter.value;
-  apiCount.textContent = `${renderReferenceRows(apiReferenceBody, API_ROWS, query)} of ${API_ROWS.length}`;
-  jsCount.textContent = `${renderReferenceRows(jsReferenceBody, JS_ROWS, query)} of ${JS_ROWS.length}`;
+  const rows = visibleRecords(referenceFilter.value);
+
+  // API list: every parameter, under its API name.
+  const apiRows = rows.filter((record) => record.name);
+  renderTable(apiReferenceBody, apiRows, (record) => {
+    const code = document.createElement("td");
+    const text = document.createElement("code");
+    text.textContent = record.name;
+    code.append(text);
+    return [code, makeCell(record.js || "-", "reference-secondary"), makeCell(record.type || "-", "reference-type"), makeCell(record.desc || "")];
+  }, apiCount);
+
+  // JS list: parameters with a JS alias, plus lowercase JS-only names such as _ir.
+  const jsRows = rows.filter((record) => record.js || /^[a-z_]/.test(record.name || ""));
+  renderTable(jsReferenceBody, jsRows, (record) => {
+    const variable = document.createElement("td");
+    const variableCode = document.createElement("code");
+    variableCode.textContent = record.jsVar || "-";
+    variable.append(variableCode);
+
+    const alias = document.createElement("td");
+    const aliasCode = document.createElement("code");
+    aliasCode.textContent = record.js || record.name;
+    alias.append(aliasCode);
+
+    return [variable, alias, makeCell(record.type || "-", "reference-type"), makeCell(record.desc || "")];
+  }, jsCount);
+}
+
+async function persist() {
+  await chrome.storage.local.set({ [DICTIONARY_STORAGE_KEY]: store });
+  records = buildEffectiveDictionary(store);
+  setActiveDictionary(records);
+  renderReference();
+}
+
+function fieldsFromDialog() {
+  const splitNames = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
+  const jsAlias = fieldJsAlias.value.trim();
+  return {
+    name: fieldName.value.trim(),
+    jsVar: fieldJsVar.value.trim(),
+    js: jsAlias,
+    aliases: splitNames(fieldAliases.value),
+    type: fieldType.value.trim(),
+    req: fieldReq.value.trim(),
+    desc: fieldDesc.value.trim()
+  };
+}
+
+function validateFields(fields) {
+  if (!fields.name) {
+    return "API name is required.";
+  }
+
+  const clash = records.find((record) => record._id !== editingId && (
+    record.name?.toLowerCase() === fields.name.toLowerCase() ||
+    (fields.js && record.js?.toLowerCase() === fields.js.toLowerCase())
+  ));
+  if (clash) {
+    return `"${clash.name}" already uses that name or JS alias. Names must be unique.`;
+  }
+
+  return "";
+}
+
+function openDialog(id = null) {
+  editingId = id;
+  const record = id ? records.find((item) => item._id === id) : null;
+
+  paramDialogTitle.textContent = record ? "Edit parameter" : "Add parameter";
+  fieldName.value = record?.name || "";
+  fieldJsVar.value = record?.jsVar || "";
+  fieldJsAlias.value = record?.js || "";
+  fieldAliases.value = (record?.aliases || []).join(", ");
+  fieldType.value = record?.type || "";
+  fieldReq.value = record?.req || "";
+  fieldDesc.value = record?.desc || "";
+  paramError.textContent = "";
+
+  paramDialog.showModal();
+  fieldName.focus();
+}
+
+async function saveDialog() {
+  const fields = fieldsFromDialog();
+  const error = validateFields(fields);
+  if (error) {
+    paramError.textContent = error;
+    return;
+  }
+
+  if (editingId) {
+    const record = { ...fields, _id: editingId, source: isSheetRecord(editingId) ? "sheet" : undefined };
+    if (isSheetRecord(editingId)) {
+      store.overrides[editingId] = record;
+    } else {
+      store.added = store.added.map((item) => (item._id === editingId ? record : item));
+    }
+  } else {
+    store.added.push({ ...fields, _id: `custom-${Date.now()}`, source: "custom" });
+  }
+
+  await persist();
+  paramDialog.close();
+  referenceStatus.textContent = editingId ? "Parameter updated." : "Parameter added.";
+}
+
+async function removeRecord(id) {
+  const record = records.find((item) => item._id === id);
+  if (!record) {
+    return;
+  }
+
+  if (!window.confirm(`Remove ${record.name} from the parameter lists? This does not change your Required/Recommended/Optional rules.`)) {
+    return;
+  }
+
+  if (isSheetRecord(id)) {
+    store.removed = [...new Set([...store.removed, id])];
+    delete store.overrides[id];
+  } else {
+    store.added = store.added.filter((item) => item._id !== id);
+  }
+
+  await persist();
+  referenceStatus.textContent = `Removed ${record.name}. Use "Restore sheet defaults" to bring back sheet parameters.`;
+}
+
+async function restoreDefaults() {
+  if (!window.confirm("Restore the parameter lists to the VPH Matrix defaults? Parameters you added will be deleted, and your edits to sheet parameters will be undone.")) {
+    return;
+  }
+
+  store = { overrides: {}, removed: [], added: [] };
+  await persist();
+  referenceStatus.textContent = "Parameter lists restored to sheet defaults.";
+}
+
+async function loadDictionary() {
+  const stored = await chrome.storage.local.get(DICTIONARY_STORAGE_KEY);
+  store = {
+    overrides: stored[DICTIONARY_STORAGE_KEY]?.overrides || {},
+    removed: stored[DICTIONARY_STORAGE_KEY]?.removed || [],
+    added: stored[DICTIONARY_STORAGE_KEY]?.added || []
+  };
+  records = buildEffectiveDictionary(store);
+  setActiveDictionary(records);
+  renderReference();
 }
 
 referenceFilter.addEventListener("input", renderReference);
+addParamButton.addEventListener("click", () => openDialog(null));
+restoreParamsButton.addEventListener("click", restoreDefaults);
+paramSaveButton.addEventListener("click", saveDialog);
+paramCancelButton.addEventListener("click", () => paramDialog.close());
 
 profileSelect.addEventListener("change", loadRules);
 saveButton.addEventListener("click", saveRules);
 resetButton.addEventListener("click", resetDefaults);
 
 populateProfiles();
-renderReference();
+loadDictionary();
 loadSelectedProfile().then(loadRules);
