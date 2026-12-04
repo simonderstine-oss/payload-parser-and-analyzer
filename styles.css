@@ -472,14 +472,20 @@ h2 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 10px;
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+.popup-page .button-row {
+  margin-bottom: 14px;
+  gap: 8px;
 }
 
 .gear-button:hover {
@@ -568,8 +574,10 @@ h2 {
 }
 
 .options-panel {
-  padding-top: 48px;
-  max-width: 1320px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  padding: 48px 48px 40px;
 }
 
 .options-layout {
