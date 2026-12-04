@@ -32,7 +32,6 @@
   box-sizing: border-box;
 }
 
-html,
 /* The popup is a fixed 500px panel; the options page should use the full window. */
 .popup-page {
   width: 500px;
@@ -486,6 +485,21 @@ h2 {
 .popup-page .button-row {
   margin-bottom: 14px;
   gap: 8px;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.popup-page .button-row > button:not(.gear-button) {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.popup-page .gear-button {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
 }
 
 .gear-button:hover {
@@ -582,7 +596,7 @@ h2 {
 
 .options-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: 340px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
