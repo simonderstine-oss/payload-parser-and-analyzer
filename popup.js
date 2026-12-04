@@ -13,6 +13,7 @@ const SESSION_KEY = "payloadInspectorSession";
 const SESSION_TTL_MS = 5 * 60 * 1000;
 
 const payloadInput = document.querySelector("#payloadInput");
+const pasteButton = document.querySelector("#pasteButton");
 const analyzeButton = document.querySelector("#analyzeButton");
 const clearButton = document.querySelector("#clearButton");
 const openOptionsButton = document.querySelector("#openOptionsButton");
@@ -264,6 +265,25 @@ async function analyzePayload({ persist = true } = {}) {
 
 analyzeButton.addEventListener("click", () => {
   analyzePayload();
+});
+
+pasteButton.addEventListener("click", async () => {
+  let text = "";
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    payloadInput.placeholder = "Could not read the clipboard. Paste into this box instead.";
+    return;
+  }
+
+  if (!text.trim()) {
+    payloadInput.placeholder = "The clipboard is empty.";
+    return;
+  }
+
+  payloadInput.value = text;
+  autoSizeTextarea();
+  await analyzePayload();
 });
 
 apiModeButton.addEventListener("click", () => {
