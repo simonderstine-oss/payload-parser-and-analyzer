@@ -45,7 +45,7 @@
 
         <aside class="reference-panel">
           <section class="card">
-            <label class="label" for="referenceFilter">Parameter reference</label>
+            <label class="label" for="referenceFilter">Parameter reference <span id="referenceCount" class="count-badge"></span></label>
             <p class="subtitle compact-subtitle">All parameters the tool recognizes, from the VPH Matrix. <code>{i}</code> means the item number (1, 2, 3…). Hover a row for requirement details.</p>
             <input id="referenceFilter" class="select-input" type="search" placeholder="Filter by name, type or description">
             <div class="reference-tools">
@@ -56,37 +56,20 @@
           </section>
 
           <section class="card">
-            <h2 class="reference-heading">API parameters <span id="apiCount" class="count-badge"></span></h2>
             <div class="reference-scroll">
               <table class="reference-table">
                 <thead>
                   <tr>
-                    <th>Parameter</th>
+                    <th>Name</th>
+                    <th>API name</th>
+                    <th>JS name</th>
                     <th>JS alias</th>
                     <th>Type</th>
                     <th>Description</th>
                     <th class="actions-col"><span class="visually-hidden">Actions</span></th>
                   </tr>
                 </thead>
-                <tbody id="apiReferenceBody"></tbody>
-              </table>
-            </div>
-          </section>
-
-          <section class="card">
-            <h2 class="reference-heading">JS parameters <span id="jsCount" class="count-badge"></span></h2>
-            <div class="reference-scroll">
-              <table class="reference-table">
-                <thead>
-                  <tr>
-                    <th>JS variable</th>
-                    <th>JS alias</th>
-                    <th>Type</th>
-                    <th>Description</th>
-                    <th class="actions-col"><span class="visually-hidden">Actions</span></th>
-                  </tr>
-                </thead>
-                <tbody id="jsReferenceBody"></tbody>
+                <tbody id="referenceBody"></tbody>
               </table>
             </div>
           </section>
@@ -100,7 +83,7 @@
         <label class="field-label" for="fieldName">API name <span class="required-mark">*</span></label>
         <input id="fieldName" class="select-input" type="text" placeholder="ItemSku{i}" autocomplete="off">
 
-        <label class="field-label" for="fieldJsVar">JS variable <span class="hint">(client-side name, e.g. subTotal)</span></label>
+        <label class="field-label" for="fieldJsVar">JS name <span class="hint">(client-side variable, e.g. subTotal)</span></label>
         <input id="fieldJsVar" class="select-input" type="text" autocomplete="off">
 
         <label class="field-label" for="fieldJsAlias">JS alias <span class="hint">(as it appears in the payload, e.g. amt)</span></label>

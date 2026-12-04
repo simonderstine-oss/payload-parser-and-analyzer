@@ -141,10 +141,8 @@ async function resetDefaults() {
 // ---- Parameter reference: view, add, edit, remove ------------------------
 
 const referenceFilter = document.querySelector("#referenceFilter");
-const apiReferenceBody = document.querySelector("#apiReferenceBody");
-const jsReferenceBody = document.querySelector("#jsReferenceBody");
-const apiCount = document.querySelector("#apiCount");
-const jsCount = document.querySelector("#jsCount");
+const referenceBody = document.querySelector("#referenceBody");
+const referenceCount = document.querySelector("#referenceCount");
 const addParamButton = document.querySelector("#addParamButton");
 const restoreParamsButton = document.querySelector("#restoreParamsButton");
 const referenceStatus = document.querySelector("#referenceStatus");
@@ -223,58 +221,66 @@ function visibleRecords(query) {
   });
 }
 
-function renderTable(tbody, rows, columns, count) {
-  tbody.replaceChildren();
+// Friendly name derived from the API name, e.g. "ItemSubTotal{i}" -> "Item Sub Total", "ItemDate{i}_3" -> "Item Date 3".
+function labelFor(record) {
+  const base = record.name || record.js || "";
+  if (base.startsWith("_")) {
+    return base;
+  }
+
+  return base
+    .replace(/\{i\}/g, "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .replace(/_/g, " ")
+    .trim()
+    .replace(/^./, (character) => character.toUpperCase()) || "-";
+}
+
+function codeCell(text) {
+  const cell = document.createElement("td");
+  if (text === "-") {
+    cell.textContent = "-";
+    return cell;
+  }
+  const code = document.createElement("code");
+  code.textContent = text;
+  cell.append(code);
+  return cell;
+}
+
+function renderReference() {
+  const rows = visibleRecords(referenceFilter.value);
+  referenceBody.replaceChildren();
 
   if (!rows.length) {
     const empty = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 5;
+    cell.colSpan = 7;
     cell.className = "reference-empty";
     cell.textContent = "No parameters match this filter.";
     empty.append(cell);
-    tbody.append(empty);
+    referenceBody.append(empty);
   }
 
   rows.forEach((record) => {
     const tr = document.createElement("tr");
     tr.title = `${record.desc || ""}\n${requirementNote(record)}`.trim();
-    columns(record).forEach((cell) => tr.append(cell));
-    tr.append(makeActionsCell(record));
-    tbody.append(tr);
+
+    const jsAlias = record.js || (record.jsOnly ? record.name : "-");
+    tr.append(
+      makeCell(labelFor(record), "reference-name"),
+      codeCell(record.jsOnly ? "-" : record.name),
+      codeCell(record.jsVar || "-"),
+      codeCell(jsAlias),
+      makeCell(record.type || "-", "reference-type"),
+      makeCell(record.desc || ""),
+      makeActionsCell(record)
+    );
+    referenceBody.append(tr);
   });
 
-  count.textContent = `${rows.length} of ${records.length}`;
-}
-
-function renderReference() {
-  const rows = visibleRecords(referenceFilter.value);
-
-  // API list: every parameter, under its API name.
-  const apiRows = rows.filter((record) => record.name);
-  renderTable(apiReferenceBody, apiRows, (record) => {
-    const code = document.createElement("td");
-    const text = document.createElement("code");
-    text.textContent = record.name;
-    code.append(text);
-    return [code, makeCell(record.js || "-", "reference-secondary"), makeCell(record.type || "-", "reference-type"), makeCell(record.desc || "")];
-  }, apiCount);
-
-  // JS list: parameters with a JS alias, plus lowercase JS-only names such as _ir.
-  const jsRows = rows.filter((record) => record.js || /^[a-z_]/.test(record.name || ""));
-  renderTable(jsReferenceBody, jsRows, (record) => {
-    const variable = document.createElement("td");
-    const variableCode = document.createElement("code");
-    variableCode.textContent = record.jsVar || "-";
-    variable.append(variableCode);
-
-    const alias = document.createElement("td");
-    const aliasCode = document.createElement("code");
-    aliasCode.textContent = record.js || record.name;
-    alias.append(aliasCode);
-
-    return [variable, alias, makeCell(record.type || "-", "reference-type"), makeCell(record.desc || "")];
-  }, jsCount);
+  referenceCount.textContent = `${rows.length} of ${records.length}`;
 }
 
 async function persist() {
