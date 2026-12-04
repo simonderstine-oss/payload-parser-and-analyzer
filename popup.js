@@ -197,6 +197,18 @@ function renderParsedRows(rows) {
     valueCell.className = "value-cell";
     valueCell.textContent = row.value || "(empty)";
 
+    if (row.warning) {
+      const warning = document.createElement("span");
+      warning.className = "value-warning";
+      warning.textContent = row.warning;
+      valueCell.append(warning);
+      tr.classList.add("has-warning");
+    }
+
+    if (row.dataType) {
+      tr.title = `Expected: ${row.dataType}`;
+    }
+
     const levelCell = document.createElement("td");
     const badge = document.createElement("span");
     badge.className = `level-badge level-${row.level}`;

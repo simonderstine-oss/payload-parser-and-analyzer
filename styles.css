@@ -453,6 +453,18 @@ h2 {
   background: #2f8b7f;
 }
 
+.level-known {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+.value-warning {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #fbbf24;
+}
+
 .level-unexpected {
   background: var(--unexpected-badge);
 }
