@@ -6,6 +6,7 @@ import {
   rulesToText,
   sanitizeRules
 } from "./lib/parser.js";
+import { VPH_PARAMETERS } from "./lib/vph-dictionary.js";
 
 const STORAGE_KEY = "payloadInspectorRules";
 const MODE_KEY = "payloadInspectorMode";
@@ -160,9 +161,104 @@ async function resetDefaults() {
   setStatus("Defaults restored");
 }
 
+// ---- Parameter reference tables ------------------------------------------
+
+const referenceFilter = document.querySelector("#referenceFilter");
+const apiReferenceBody = document.querySelector("#apiReferenceBody");
+const jsReferenceBody = document.querySelector("#jsReferenceBody");
+const apiCount = document.querySelector("#apiCount");
+const jsCount = document.querySelector("#jsCount");
+
+function requirementNote(entry) {
+  const parts = [];
+  if (entry.req) {
+    parts.push(`Requirement: ${entry.req}`);
+  }
+  if (entry.type) {
+    parts.push(`Type: ${entry.type}`);
+  }
+  if (entry.source === "example") {
+    parts.push("Seen in example payloads; not listed on the VPH Matrix sheet.");
+  }
+  return parts.join("\n");
+}
+
+// API list: every dictionary entry. JS list: entries with a JS alias, plus lowercase JS-only names like _ir.
+const API_ROWS = VPH_PARAMETERS.map((entry) => ({
+  primary: entry.name,
+  secondary: entry.js || "",
+  type: entry.type || "",
+  description: entry.desc || "",
+  note: requirementNote(entry),
+  search: [entry.name, ...(entry.aliases || []), entry.js || "", entry.type || "", entry.desc || ""].join(" ")
+}));
+
+const JS_ROWS = VPH_PARAMETERS
+  .filter((entry) => entry.js || /^[a-z_]/.test(entry.name))
+  .map((entry) => ({
+    primary: entry.js || entry.name,
+    secondary: entry.js ? entry.name : "",
+    type: entry.type || "",
+    description: entry.desc || "",
+    note: requirementNote(entry),
+    search: [entry.js || "", entry.name, entry.type || "", entry.desc || ""].join(" ")
+  }));
+
+function renderReferenceRows(tbody, rows, query) {
+  tbody.replaceChildren();
+  const needle = query.trim().toLowerCase();
+  const visible = rows.filter((row) => !needle || row.search.toLowerCase().includes(needle));
+
+  if (!visible.length) {
+    const empty = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 4;
+    cell.className = "reference-empty";
+    cell.textContent = "No parameters match this filter.";
+    empty.append(cell);
+    tbody.append(empty);
+    return visible.length;
+  }
+
+  visible.forEach((row) => {
+    const tr = document.createElement("tr");
+    tr.title = row.note;
+
+    const primary = document.createElement("td");
+    const code = document.createElement("code");
+    code.textContent = row.primary;
+    primary.append(code);
+
+    const secondary = document.createElement("td");
+    secondary.className = "reference-secondary";
+    secondary.textContent = row.secondary || "-";
+
+    const type = document.createElement("td");
+    type.className = "reference-type";
+    type.textContent = row.type || "-";
+
+    const description = document.createElement("td");
+    description.textContent = row.description;
+
+    tr.append(primary, secondary, type, description);
+    tbody.append(tr);
+  });
+
+  return visible.length;
+}
+
+function renderReference() {
+  const query = referenceFilter.value;
+  apiCount.textContent = `${renderReferenceRows(apiReferenceBody, API_ROWS, query)} of ${API_ROWS.length}`;
+  jsCount.textContent = `${renderReferenceRows(jsReferenceBody, JS_ROWS, query)} of ${JS_ROWS.length}`;
+}
+
+referenceFilter.addEventListener("input", renderReference);
+
 profileSelect.addEventListener("change", loadRules);
 saveButton.addEventListener("click", saveRules);
 resetButton.addEventListener("click", resetDefaults);
 
 populateProfiles();
+renderReference();
 loadSelectedProfile().then(loadRules);

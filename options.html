@@ -14,37 +14,83 @@
         <p class="subtitle">Enter one parameter per line or separate them with commas. Matching is case-insensitive.</p>
       </header>
 
-      <section class="card">
-        <label class="label" for="profileSelect">Integration mode</label>
-        <select id="profileSelect" class="select-input"></select>
-      </section>
+      <div class="options-layout">
+        <div class="options-editor">
+          <section class="card">
+            <label class="label" for="profileSelect">Integration mode</label>
+            <select id="profileSelect" class="select-input"></select>
+          </section>
 
-      <section id="aliasSection" class="card" hidden>
-        <label class="label">Alias reference</label>
-        <p class="subtitle compact-subtitle">Shortened payload keys are mapped to these readable parameter names before validation.</p>
-        <div id="aliasList" class="alias-list"></div>
-      </section>
+          <section id="aliasSection" class="card" hidden>
+            <label class="label">Alias reference</label>
+            <p class="subtitle compact-subtitle">Shortened payload keys are mapped to these readable parameter names before validation.</p>
+            <div id="aliasList" class="alias-list"></div>
+          </section>
 
-      <section class="card">
-        <label class="label" for="requiredInput">Required parameters</label>
-        <textarea id="requiredInput" class="textarea tall"></textarea>
-      </section>
+          <section class="card">
+            <label class="label" for="requiredInput">Required parameters</label>
+            <textarea id="requiredInput" class="textarea tall"></textarea>
+          </section>
 
-      <section class="card">
-        <label class="label" for="recommendedInput">Recommended parameters</label>
-        <textarea id="recommendedInput" class="textarea tall"></textarea>
-      </section>
+          <section class="card">
+            <label class="label" for="recommendedInput">Recommended parameters</label>
+            <textarea id="recommendedInput" class="textarea tall"></textarea>
+          </section>
 
-      <section class="card">
-        <label class="label" for="optionalInput">Optional parameters</label>
-        <textarea id="optionalInput" class="textarea tall"></textarea>
-      </section>
+          <section class="card">
+            <label class="label" for="optionalInput">Optional parameters</label>
+            <textarea id="optionalInput" class="textarea tall"></textarea>
+          </section>
 
-      <section class="button-row">
-        <button id="saveButton" class="primary-button" type="button">Save Rules</button>
-        <button id="resetButton" class="secondary-button" type="button">Reset Defaults</button>
-        <span id="statusMessage" class="status-message" aria-live="polite"></span>
-      </section>
+          <section class="button-row">
+            <button id="saveButton" class="primary-button" type="button">Save Rules</button>
+            <button id="resetButton" class="secondary-button" type="button">Reset Defaults</button>
+            <span id="statusMessage" class="status-message" aria-live="polite"></span>
+          </section>
+        </div>
+
+        <aside class="reference-panel">
+          <section class="card">
+            <label class="label" for="referenceFilter">Parameter reference</label>
+            <p class="subtitle compact-subtitle">All parameters the tool recognizes, from the VPH Matrix. <code>{i}</code> means the item number (1, 2, 3…). Hover a row for requirement details.</p>
+            <input id="referenceFilter" class="select-input" type="search" placeholder="Filter by name, type or description">
+          </section>
+
+          <section class="card">
+            <h2 class="reference-heading">API parameters <span id="apiCount" class="count-badge"></span></h2>
+            <div class="reference-scroll">
+              <table class="reference-table">
+                <thead>
+                  <tr>
+                    <th>Parameter</th>
+                    <th>JS alias</th>
+                    <th>Type</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody id="apiReferenceBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 class="reference-heading">JS parameters <span id="jsCount" class="count-badge"></span></h2>
+            <div class="reference-scroll">
+              <table class="reference-table">
+                <thead>
+                  <tr>
+                    <th>Parameter</th>
+                    <th>API name</th>
+                    <th>Type</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody id="jsReferenceBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </aside>
+      </div>
     </main>
 
     <script type="module" src="options.js"></script>
