@@ -90,6 +90,10 @@ body {
   border: 1px solid var(--panel-border);
 }
 
+.subtype-switcher {
+  margin-top: -2px;
+}
+
 .mode-button {
   appearance: none;
   border: 0;
@@ -207,6 +211,34 @@ button {
 .compact-button {
   padding: 8px 10px;
   flex: 0 0 auto;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  background: var(--secondary);
+  color: var(--muted);
+}
+
+.icon-button:hover {
+  background: var(--secondary-hover);
+  color: var(--text);
+}
+
+.icon-button.is-copied {
+  color: #90f0b0;
+}
+
+.copy-icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
 }
 
 .summary-pill-row {
@@ -417,6 +449,10 @@ h2 {
   background: var(--optional-badge);
 }
 
+.level-special {
+  background: #2f8b7f;
+}
+
 .level-unexpected {
   background: var(--unexpected-badge);
 }
@@ -439,6 +475,22 @@ h2 {
   margin-bottom: 20px;
 }
 
+.eyebrow {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+h1 {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 700;
+}
+
 .subtitle {
   margin: 10px 0 0;
   color: var(--muted);
@@ -452,6 +504,10 @@ h2 {
   border-radius: 18px;
   box-shadow: var(--shadow);
   padding: 18px;
+}
+
+.card + .card {
+  margin-top: 16px;
 }
 
 .label {

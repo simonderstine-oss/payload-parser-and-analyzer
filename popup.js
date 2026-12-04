@@ -9,6 +9,8 @@ import {
 
 const STORAGE_KEY = "payloadInspectorRules";
 const MODE_KEY = "payloadInspectorMode";
+const SESSION_KEY = "payloadInspectorSession";
+const SESSION_TTL_MS = 5 * 60 * 1000;
 
 const payloadInput = document.querySelector("#payloadInput");
 const analyzeButton = document.querySelector("#analyzeButton");
@@ -17,6 +19,9 @@ const openOptionsButton = document.querySelector("#openOptionsButton");
 const copyReadableButton = document.querySelector("#copyReadableButton");
 const apiModeButton = document.querySelector("#apiModeButton");
 const jsModeButton = document.querySelector("#jsModeButton");
+const apiSubtypeSwitcher = document.querySelector("#apiSubtypeSwitcher");
+const salesSubtypeButton = document.querySelector("#salesSubtypeButton");
+const leadSubtypeButton = document.querySelector("#leadSubtypeButton");
 const validationCard = document.querySelector("#validationCard");
 const parsedCard = document.querySelector("#parsedCard");
 const parsedSummary = document.querySelector("#parsedSummary");
@@ -33,6 +38,44 @@ const parsedTableBody = document.querySelector("#parsedTableBody");
 let lastReadablePayload = "";
 let currentMode = getDefaultProfile();
 const TEXTAREA_MAX_LINES = 25;
+const COPY_BUTTON_LABEL = "Copy parsed parameters";
+
+async function saveSession(payloadText) {
+  if (!payloadText) {
+    await chrome.storage.local.remove(SESSION_KEY);
+    return;
+  }
+
+  await chrome.storage.local.set({
+    [SESSION_KEY]: {
+      payload: payloadText,
+      savedAt: Date.now()
+    }
+  });
+}
+
+async function clearSession() {
+  await chrome.storage.local.remove(SESSION_KEY);
+}
+
+async function restoreSession() {
+  const stored = await chrome.storage.local.get(SESSION_KEY);
+  const session = stored[SESSION_KEY];
+
+  if (!session?.payload || !session?.savedAt) {
+    return false;
+  }
+
+  if (Date.now() - session.savedAt > SESSION_TTL_MS) {
+    await clearSession();
+    return false;
+  }
+
+  payloadInput.value = session.payload;
+  autoSizeTextarea();
+  await analyzePayload({ persist: false });
+  return true;
+}
 
 function autoSizeTextarea() {
   const styles = window.getComputedStyle(payloadInput);
@@ -52,16 +95,26 @@ function setModeUI(mode) {
   currentMode = mode;
 
   [
-    [apiModeButton, mode === "api"],
-    [jsModeButton, mode === "js"]
+    [apiModeButton, mode === "api-sales" || mode === "api-lead"],
+    [jsModeButton, mode === "js-sales" || mode === "js-lead"],
+    [salesSubtypeButton, mode === "api-sales" || mode === "js-sales"],
+    [leadSubtypeButton, mode === "api-lead" || mode === "js-lead"]
   ].forEach(([button, isActive]) => {
     button.classList.toggle("mode-button-active", isActive);
     button.setAttribute("aria-pressed", String(isActive));
   });
 
-  payloadInput.placeholder = mode === "js"
-    ? "oid=8BD5A44D-9D2E-F111-99E0-0050569DF051&currcd=USD&amt1=42.95&cat1=Horse%20Supplies"
-    : "CampaignId=49232&ActionTrackerId=70053&EventDate=27-Mar-2026%2008%3A42%3A23%20UTC";
+  apiSubtypeSwitcher.hidden = false;
+
+  if (mode === "js-sales") {
+    payloadInput.placeholder = "oid=8BD5A44D-9D2E-F111-99E0-0050569DF051&currcd=USD&amt1=42.95&cat1=Horse%20Supplies";
+  } else if (mode === "js-lead") {
+    payloadInput.placeholder = "oid=OID-123&custprofileid=UUID-123&custid=657584&custemail=3be1c5898e7d600b2765f964e27cf0af531c4970";
+  } else if (mode === "api-lead") {
+    payloadInput.placeholder = "CampaignId=49232&ActionTrackerId=70053&EventDate=01-AUG-2017%2023%3A55%3A24%20PST&IpAddress=76.35.76.208&ClickId=clickid123&OrderId=OID-123&CustomerId=657584&CustomerEmail=3be1c5898e7d600b2765f964e27cf0af531c4970&CustomerStatus=NEW&OrderPromoCode=PROMO-123";
+  } else {
+    payloadInput.placeholder = "CampaignId=49232&ActionTrackerId=70053&EventDate=27-Mar-2026%2008%3A42%3A23%20UTC";
+  }
 }
 
 async function loadMode() {
@@ -83,7 +136,7 @@ async function getRules(mode = currentMode) {
   const allStoredRules = stored[STORAGE_KEY] || {};
   const hasLegacyShape = allStoredRules.requiredText || allStoredRules.recommendedText || allStoredRules.optionalText;
 
-  if (mode === "api" && hasLegacyShape) {
+  if (mode === "api-sales" && hasLegacyShape) {
     return sanitizeRules(allStoredRules, mode);
   }
 
@@ -110,8 +163,7 @@ function renderResultCards(container, items, emptyLabel, variant) {
     row.className = `result-item result-item-${variant}`;
 
     const name = document.createElement("strong");
-    const baseName = item.raw || item.key || "";
-    name.textContent = item.alias ? `${baseName}(${item.alias})` : baseName;
+    name.textContent = item.raw || item.key || item.originalKey || "";
 
     const description = document.createElement("span");
     description.textContent = item.description || "";
@@ -156,7 +208,7 @@ function renderParsedRows(rows) {
   });
 }
 
-async function analyzePayload() {
+async function analyzePayload({ persist = true } = {}) {
   const rawPayload = payloadInput.value.trim();
 
   if (!rawPayload) {
@@ -164,6 +216,9 @@ async function analyzePayload() {
     parsedCard.hidden = true;
     lastReadablePayload = "";
     parsedTableBody.replaceChildren();
+    if (persist) {
+      await clearSession();
+    }
     return;
   }
 
@@ -189,6 +244,10 @@ async function analyzePayload() {
 
   validationCard.hidden = false;
   parsedCard.hidden = false;
+
+  if (persist) {
+    await saveSession(lastReadablePayload);
+  }
 }
 
 analyzeButton.addEventListener("click", () => {
@@ -196,11 +255,19 @@ analyzeButton.addEventListener("click", () => {
 });
 
 apiModeButton.addEventListener("click", () => {
-  saveMode("api");
+  saveMode(currentMode === "js-lead" ? "api-lead" : "api-sales");
 });
 
 jsModeButton.addEventListener("click", () => {
-  saveMode("js");
+  saveMode(currentMode === "api-lead" ? "js-lead" : "js-sales");
+});
+
+salesSubtypeButton.addEventListener("click", () => {
+  saveMode(currentMode.startsWith("js") ? "js-sales" : "api-sales");
+});
+
+leadSubtypeButton.addEventListener("click", () => {
+  saveMode(currentMode.startsWith("js") ? "js-lead" : "api-lead");
 });
 
 payloadInput.addEventListener("keydown", (event) => {
@@ -211,7 +278,7 @@ payloadInput.addEventListener("keydown", (event) => {
 
 payloadInput.addEventListener("input", autoSizeTextarea);
 
-clearButton.addEventListener("click", () => {
+clearButton.addEventListener("click", async () => {
   payloadInput.value = "";
   validationCard.hidden = true;
   parsedCard.hidden = true;
@@ -219,6 +286,7 @@ clearButton.addEventListener("click", () => {
   parsedTableBody.replaceChildren();
   lastReadablePayload = "";
   autoSizeTextarea();
+  await clearSession();
 });
 
 openOptionsButton.addEventListener("click", () => {
@@ -231,12 +299,21 @@ copyReadableButton.addEventListener("click", async () => {
   }
 
   await navigator.clipboard.writeText(lastReadablePayload);
-  copyReadableButton.textContent = "Copied";
+  copyReadableButton.classList.add("is-copied");
+  copyReadableButton.title = "Copied";
+  copyReadableButton.setAttribute("aria-label", "Copied");
 
   window.setTimeout(() => {
-    copyReadableButton.textContent = "Copy parsed";
+    copyReadableButton.classList.remove("is-copied");
+    copyReadableButton.title = COPY_BUTTON_LABEL;
+    copyReadableButton.setAttribute("aria-label", COPY_BUTTON_LABEL);
   }, 1500);
 });
 
-loadMode();
-autoSizeTextarea();
+async function initPopup() {
+  await loadMode();
+  autoSizeTextarea();
+  await restoreSession();
+}
+
+initPopup();

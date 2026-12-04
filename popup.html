@@ -14,6 +14,10 @@
           <button id="apiModeButton" class="mode-button mode-button-active" type="button" aria-pressed="true">API</button>
           <button id="jsModeButton" class="mode-button" type="button" aria-pressed="false">JS</button>
         </div>
+        <div id="apiSubtypeSwitcher" class="mode-switcher subtype-switcher" role="group" aria-label="API conversion type">
+          <button id="salesSubtypeButton" class="mode-button mode-button-active" type="button" aria-pressed="true">Sale</button>
+          <button id="leadSubtypeButton" class="mode-button" type="button" aria-pressed="false">Lead</button>
+        </div>
         <textarea id="payloadInput" class="payload-input" placeholder="CampaignId=49232&ActionTrackerId=70053&EventDate=27-Mar-2026%2008%3A42%3A23%20UTC"></textarea>
         <div class="button-row">
           <button id="analyzeButton" class="primary-button" type="button">Parse and analyze</button>
@@ -56,7 +60,11 @@
       <article class="ui-card parsed-card" id="parsedCard" hidden>
         <div class="parsed-header">
           <p class="section-eyebrow">Parsed Parameters</p>
-          <button id="copyReadableButton" class="secondary-button compact-button" type="button">Copy parsed</button>
+          <button id="copyReadableButton" class="icon-button" type="button" title="Copy parsed parameters" aria-label="Copy parsed parameters">
+            <svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"></path>
+            </svg>
+          </button>
         </div>
 
         <div class="parsed-table-wrap">

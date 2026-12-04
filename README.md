@@ -26,7 +26,7 @@ A lightweight Chrome extension for integration engineers who need to:
 3. Click **Load unpacked**
 4. Select this folder:
 
-`/Users/simonderstine/Documents/Playground`
+`/Users/simonderstine/Documents/Projects/payload-parser-and-analyzer`
 
 ## How to use it
 

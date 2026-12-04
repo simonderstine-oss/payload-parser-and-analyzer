@@ -38,7 +38,7 @@ function populateProfiles() {
   getSupportedProfiles().forEach((profile) => {
     const option = document.createElement("option");
     option.value = profile.id;
-    option.textContent = `${profile.label} integration`;
+    option.textContent = profile.label;
     profileSelect.append(option);
   });
 }
@@ -80,7 +80,7 @@ async function loadRules() {
   const allStoredRules = stored[STORAGE_KEY] || {};
   const profile = getSelectedProfile();
   const hasLegacyShape = allStoredRules.requiredText || allStoredRules.recommendedText || allStoredRules.optionalText;
-  const rules = profile === "api" && hasLegacyShape
+  const rules = profile === "api-sales" && hasLegacyShape
     ? sanitizeRules(allStoredRules, profile)
     : allStoredRules[profile]
       ? sanitizeRules(allStoredRules[profile], profile)
@@ -106,7 +106,7 @@ async function saveRules() {
 
   const nextStoredRules = hasLegacyShape
     ? {
-        api: {
+        "api-sales": {
           requiredText: allStoredRules.requiredText || "",
           recommendedText: allStoredRules.recommendedText || "",
           optionalText: allStoredRules.optionalText || ""
@@ -138,7 +138,7 @@ async function resetDefaults() {
 
   const nextStoredRules = hasLegacyShape
     ? {
-        api: {
+        "api-sales": {
           requiredText: allStoredRules.requiredText || "",
           recommendedText: allStoredRules.recommendedText || "",
           optionalText: allStoredRules.optionalText || ""
