@@ -208,6 +208,14 @@ button {
   background: var(--secondary-hover);
 }
 
+.popup-page .clear-button {
+  background: rgba(220, 38, 38, 0.22);
+}
+
+.popup-page .clear-button:hover {
+  background: rgba(220, 38, 38, 0.34);
+}
+
 .compact-button {
   padding: 8px 10px;
   flex: 0 0 auto;
@@ -673,40 +681,6 @@ h2 {
   flex: 0 0 auto;
   padding: 8px 12px;
   font-size: 12px;
-}
-
-.actions-col {
-  width: 1%;
-  position: sticky;
-  right: 0;
-  background: #0f172a;
-}
-
-.actions-cell {
-  position: sticky;
-  right: 0;
-  background: var(--panel);
-  white-space: nowrap;
-}
-
-.row-action {
-  padding: 3px 8px;
-  margin-left: 4px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.row-action:hover {
-  border-color: rgba(96, 165, 250, 0.7);
-}
-
-.row-action-danger:hover {
-  border-color: rgba(248, 113, 113, 0.8);
-  color: #fca5a5;
 }
 
 .visually-hidden {

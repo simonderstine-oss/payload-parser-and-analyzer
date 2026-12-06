@@ -295,6 +295,13 @@ function showStatus(message) {
 }
 
 pasteButton.addEventListener("click", async () => {
+  // If the box already has text, parse that text as it is. Clear the box first to paste from the clipboard.
+  if (payloadInput.value.trim()) {
+    showStatus("");
+    await analyzePayload();
+    return;
+  }
+
   let text = "";
   try {
     text = await navigator.clipboard.readText();

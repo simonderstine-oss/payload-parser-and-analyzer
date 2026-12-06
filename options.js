@@ -187,26 +187,6 @@ function makeCell(text, className = "") {
   return cell;
 }
 
-function makeActionsCell(record) {
-  const cell = document.createElement("td");
-  cell.className = "actions-cell";
-
-  const edit = document.createElement("button");
-  edit.type = "button";
-  edit.className = "row-action";
-  edit.textContent = "Edit";
-  edit.addEventListener("click", () => openDialog(record._id));
-
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.className = "row-action row-action-danger";
-  remove.textContent = "Remove";
-  remove.addEventListener("click", () => removeRecord(record._id));
-
-  cell.append(edit, remove);
-  return cell;
-}
-
 function visibleRecords(query) {
   const needle = query.trim().toLowerCase();
   return records.filter((record) => {
@@ -258,7 +238,7 @@ function renderReference() {
   if (!rows.length) {
     const empty = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 7;
+    cell.colSpan = 6;
     cell.className = "reference-empty";
     cell.textContent = "No parameters match this filter.";
     empty.append(cell);
@@ -276,8 +256,7 @@ function renderReference() {
       codeCell(record.jsVar || "-"),
       codeCell(jsAlias),
       makeCell(record.type || "-", "reference-type"),
-      makeCell(record.desc || ""),
-      makeActionsCell(record)
+      makeCell(record.desc || "")
     );
     referenceBody.append(tr);
   });
@@ -381,27 +360,6 @@ async function saveDialog() {
   await persist();
   paramDialog.close();
   referenceStatus.textContent = editingId ? "Parameter updated." : "Parameter added.";
-}
-
-async function removeRecord(id) {
-  const record = records.find((item) => item._id === id);
-  if (!record) {
-    return;
-  }
-
-  if (!window.confirm(`Remove ${record.name} from the parameter lists? This does not change your Required or Recommended rules.`)) {
-    return;
-  }
-
-  if (isSheetRecord(id)) {
-    store.removed = [...new Set([...store.removed, id])];
-    delete store.overrides[id];
-  } else {
-    store.added = store.added.filter((item) => item._id !== id);
-  }
-
-  await persist();
-  referenceStatus.textContent = `Removed ${record.name}. Use "Restore sheet defaults" to bring back sheet parameters.`;
 }
 
 async function restoreDefaults() {
