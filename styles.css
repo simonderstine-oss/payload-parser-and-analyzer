@@ -631,6 +631,7 @@ h2 {
 
 .reference-table {
   width: 100%;
+  min-width: 860px;
   border-collapse: collapse;
   font-size: 12px;
 }
@@ -676,9 +677,15 @@ h2 {
 
 .actions-col {
   width: 1%;
+  position: sticky;
+  right: 0;
+  background: #0f172a;
 }
 
 .actions-cell {
+  position: sticky;
+  right: 0;
+  background: var(--panel);
   white-space: nowrap;
 }
 

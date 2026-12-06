@@ -9,6 +9,7 @@ import {
   DICTIONARY_STORAGE_KEY,
   buildEffectiveDictionary,
   isSheetRecord,
+  baseRecordFor,
   setActiveDictionary,
   sheetLabelFor
 } from "./lib/vph-dictionary.js";
@@ -19,7 +20,6 @@ const MODE_KEY = "payloadInspectorMode";
 const profileSelect = document.querySelector("#profileSelect");
 const requiredInput = document.querySelector("#requiredInput");
 const recommendedInput = document.querySelector("#recommendedInput");
-const optionalInput = document.querySelector("#optionalInput");
 const saveButton = document.querySelector("#saveButton");
 const resetButton = document.querySelector("#resetButton");
 const statusMessage = document.querySelector("#statusMessage");
@@ -53,7 +53,7 @@ async function loadSelectedProfile() {
   profileSelect.value = selectedProfile;
 }
 
-// ---- Scenario rules (Required / Recommended / Optional) ------------------
+// ---- Scenario rules (Required / Recommended) -----------------------------
 
 async function loadRules() {
   const stored = await chrome.storage.local.get(STORAGE_KEY);
@@ -65,11 +65,10 @@ async function loadRules() {
     : allStoredRules[profile]
       ? sanitizeRules(allStoredRules[profile], profile)
       : getDefaultRules(profile);
-  const { requiredText, recommendedText, optionalText } = rulesToText(rules);
+  const { requiredText, recommendedText } = rulesToText(rules);
 
   requiredInput.value = requiredText;
   recommendedInput.value = recommendedText;
-  optionalInput.value = optionalText;
 }
 
 async function saveRules() {
@@ -79,8 +78,7 @@ async function saveRules() {
   const profile = getSelectedProfile();
   const payload = {
     requiredText: requiredInput.value,
-    recommendedText: recommendedInput.value,
-    optionalText: optionalInput.value
+    recommendedText: recommendedInput.value
   };
 
   const nextStoredRules = hasLegacyShape
@@ -109,11 +107,10 @@ async function resetDefaults() {
   const hasLegacyShape = allStoredRules.requiredText || allStoredRules.recommendedText || allStoredRules.optionalText;
   const profile = getSelectedProfile();
   const defaults = getDefaultRules(profile);
-  const { requiredText, recommendedText, optionalText } = rulesToText(defaults);
+  const { requiredText, recommendedText } = rulesToText(defaults);
 
   requiredInput.value = requiredText;
   recommendedInput.value = recommendedText;
-  optionalInput.value = optionalText;
 
   const nextStoredRules = hasLegacyShape
     ? {
@@ -130,8 +127,7 @@ async function resetDefaults() {
       ...nextStoredRules,
       [profile]: {
         requiredText,
-        recommendedText,
-        optionalText
+        recommendedText
       }
     }
   });
@@ -344,6 +340,19 @@ function openDialog(id = null) {
   fieldName.focus();
 }
 
+function changedFields(record, base) {
+  const fields = ["name", "jsVar", "js", "aliases", "type", "req", "desc"];
+  const empty = (key) => (key === "aliases" ? [] : "");
+  return fields.reduce((changes, key) => {
+    const current = record[key] ?? empty(key);
+    const original = base[key] ?? empty(key);
+    if (JSON.stringify(current) !== JSON.stringify(original)) {
+      changes[key] = current;
+    }
+    return changes;
+  }, {});
+}
+
 async function saveDialog() {
   const fields = fieldsFromDialog();
   const error = validateFields(fields);
@@ -355,7 +364,13 @@ async function saveDialog() {
   if (editingId) {
     const record = { ...fields, _id: editingId, source: isSheetRecord(editingId) ? "sheet" : undefined };
     if (isSheetRecord(editingId)) {
-      store.overrides[editingId] = record;
+      // Save only what changed from the sheet version, so future sheet updates still reach this user.
+      const changes = changedFields(record, baseRecordFor(editingId));
+      if (Object.keys(changes).length) {
+        store.overrides[editingId] = changes;
+      } else {
+        delete store.overrides[editingId];
+      }
     } else {
       store.added = store.added.map((item) => (item._id === editingId ? record : item));
     }
@@ -374,7 +389,7 @@ async function removeRecord(id) {
     return;
   }
 
-  if (!window.confirm(`Remove ${record.name} from the parameter lists? This does not change your Required/Recommended/Optional rules.`)) {
+  if (!window.confirm(`Remove ${record.name} from the parameter lists? This does not change your Required or Recommended rules.`)) {
     return;
   }
 
