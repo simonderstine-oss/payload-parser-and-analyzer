@@ -37,7 +37,7 @@ Parse raw conversion payloads, highlight missing parameters, and validate requir
 Payload Parameter Inspector helps integration and marketing operations teams review raw payloads faster. Paste an inbound payload into the extension and it will:
 
 - parse `&`-delimited payloads into a readable format
-- validate required, recommended, and optional parameters
+- validate required and recommended parameters
 - flag missing and unexpected fields
 - support indexed parameter patterns like `ItemSku{i}` and `ItemQuantity{i}`
 - store custom rule lists locally in the browser

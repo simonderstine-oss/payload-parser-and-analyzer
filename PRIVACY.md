@@ -9,7 +9,7 @@ The extension runs locally in the user's browser and helps parse pasted payload 
 ## Data handling
 
 - Payload text is processed locally inside the extension popup.
-- Saved required, recommended, and optional parameter rules are stored locally using Chrome extension storage on the user's device.
+- Saved required and recommended parameter rules are stored locally using Chrome extension storage on the user's device.
 - No payload data is sent to external servers by this extension.
 - No analytics, tracking, or advertising SDKs are included.
 
